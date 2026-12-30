@@ -214,3 +214,69 @@ function updateSummary(){
   $("netTotal").textContent=yen(b-t);
 }
 build();today();setBonusDateToday();calc();updateSummary();
+
+function exportBackup(){
+  const data = {
+    records: recs(),
+    bonuses: bonusRecs()
+  };
+  const blob = new Blob(
+    [JSON.stringify(data, null, 2)],
+    {type:"application/json"}
+  );
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "game-trade-backup.json";
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+
+async function importBackup(file){
+  if(!file)return;
+  try{
+    const data = JSON.parse(await file.text());
+    if(!Array.isArray(data.records) ||
+       !Array.isArray(data.bonuses)){
+      throw new Error("Invalid backup");
+    }
+    if(!confirm(
+      "ゲーム "+data.records.length+"本、ボーナス "+
+      data.bonuses.length+"件を復元しますか？\n"+
+      "現在の記録は上書きされます。"
+    ))return;
+    save(data.records);
+    saveBonus(data.bonuses);
+    updateSummary();
+    renderList();
+    renderBonusList();
+    alert("復元が完了しました");
+  }catch(e){
+    alert("復元に失敗しました");
+  }
+}
+
+const backupArea = document.createElement("div");
+backupArea.style.cssText =
+  "display:grid;gap:12px;margin-top:24px";
+
+const exportBtn = document.createElement("button");
+exportBtn.textContent = "データをバックアップ";
+exportBtn.onclick = exportBackup;
+
+const importBtn = document.createElement("button");
+importBtn.textContent = "データを復元";
+
+const backupInput = document.createElement("input");
+backupInput.type = "file";
+backupInput.accept = ".json,application/json";
+backupInput.hidden = true;
+backupInput.onchange = async ()=>{
+  await importBackup(backupInput.files[0]);
+  backupInput.value = "";
+};
+
+importBtn.onclick = ()=>backupInput.click();
+
+backupArea.append(exportBtn,importBtn,backupInput);
+$("home").appendChild(backupArea);
